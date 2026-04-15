@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PoE Kill Tracker</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #12121a;
+    --bg3: #1a1a26;
+    --border: #2a2a3a;
+    --text: #c8c8d4;
+    --text2: #888898;
+    --accent: #c4a34a;
+    --accent2: #e8c960;
+    --red: #d44;
+    --green: #4a4;
+    --blue: #4af;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', Consolas, monospace;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+  .header {
+    background: var(--bg2);
+    border-bottom: 2px solid var(--accent);
+    padding: 12px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .header h1 {
+    color: var(--accent2);
+    font-size: 22px;
+    letter-spacing: 2px;
+  }
+  .header .status {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .status-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 4px;
+  }
+  .status-dot.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .status-dot.off { background: var(--red); }
+
+  .tabs {
+    display: flex;
+    gap: 0;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 10px 24px;
+    cursor: pointer;
+    color: var(--text2);
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent2); border-bottom-color: var(--accent); }
+
+  .content { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+  .panel-hidden { display: none; }
+
+  /* Live panel */
+  .live-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-card .label { color: var(--text2); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+  .stat-card .value { color: var(--accent2); font-size: 28px; font-weight: bold; margin-top: 4px; }
+  .stat-card .sub { color: var(--text2); font-size: 11px; margin-top: 4px; }
+
+  .big-stat .value { font-size: 42px; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+  }
+  th, td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    color: var(--accent);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    background: var(--bg2);
+    position: sticky;
+    top: 0;
+  }
+  tr:hover td { background: var(--bg3); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Section */
+  .section {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .section h2 {
+    color: var(--accent);
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Chart */
+  .chart-container {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  canvas { width: 100%; height: 200px; }
+
+  /* Button */
+  .btn {
+    background: var(--bg3);
+    color: var(--accent2);
+    border: 1px solid var(--accent);
+    padding: 6px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: var(--accent); color: var(--bg); }
+
+  .rarity-normal { color: #ccc; }
+  .rarity-officer { color: #4488ff; font-weight: bold; }
+  .rarity-general { color: #ffdd44; font-weight: bold; }
+  .rarity-unique { color: #ff8833; font-weight: bold; }
+
+  .notable-card {
+    background: var(--bg3);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    border-radius: 0 6px 6px 0;
+  }
+  .notable-card.general { border-left-color: #ffdd44; }
+  .notable-card.unique { border-left-color: #ff8833; }
+  .notable-card .nk-header { display: flex; justify-content: space-between; align-items: center; }
+  .notable-card .nk-name { font-size: 15px; font-weight: bold; }
+  .notable-card .nk-time { color: var(--text2); font-size: 12px; }
+  .notable-card .nk-stats { display: flex; gap: 16px; margin-top: 6px; flex-wrap: wrap; }
+  .notable-card .nk-stat { font-size: 12px; color: var(--text2); }
+  .notable-card .nk-stat span { color: var(--text); }
+  .notable-card .nk-mods { margin-top: 6px; font-size: 12px; color: #88aacc; }
+  .notable-card .nk-variety { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .fight-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: start;
+  }
+  .fight-card .fc-name { font-size: 16px; font-weight: bold; color: var(--accent2); }
+  .fight-card .fc-meta { font-size: 12px; color: var(--text2); margin-top: 4px; }
+  .fight-card .fc-size { font-size: 12px; color: var(--text2); }
+  .fight-card video { border-radius: 6px; max-width: 100%; }
+  .fight-video-wrap { margin-top: 10px; grid-column: 1 / -1; }
+
+  .rec-dot {
+    display: inline-block;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #d44;
+    margin-right: 6px;
+    animation: blink 1s infinite;
+  }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .char-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 12px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: center;
+  }
+  .char-card .name { color: var(--accent2); font-size: 18px; font-weight: bold; }
+  .char-card .meta { color: var(--text2); font-size: 13px; }
+  .char-card .stats { display: flex; gap: 24px; }
+  .char-card .stats .s { text-align: center; }
+  .char-card .stats .s .v { color: var(--accent2); font-size: 20px; font-weight: bold; }
+  .char-card .stats .s .l { color: var(--text2); font-size: 11px; }
+
+  .scroll-table { max-height: 400px; overflow-y: auto; }
+  .kph-high { color: var(--green); }
+  .kph-low { color: var(--red); }
+
+  @media (max-width: 768px) {
+    .live-grid { grid-template-columns: repeat(2, 1fr); }
+    .content { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>POE KILL TRACKER</h1>
+  <div class="status">
+    <span><span class="status-dot" id="poe-dot"></span> <span id="poe-status">Checking...</span></span>
+    <span><span class="status-dot" id="exile-dot"></span> <span id="exile-status">ExileApi: ?</span></span>
+    <span id="log-path" style="color:var(--text2); font-size:11px;"></span>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="live">Live</div>
+  <div class="tab" data-tab="session">Session</div>
+  <div class="tab" data-tab="alltime">All-Time</div>
+  <div class="tab" data-tab="fights">Fights</div>
+  <div class="tab" data-tab="charts">Charts</div>
+</div>
+
+<!-- LIVE TAB -->
+<div class="content" id="panel-live">
+  <div class="live-grid">
+    <div class="stat-card big-stat">
+      <div class="label">Area Kills</div>
+      <div class="value" id="live-kills">0</div>
+      <div class="sub" id="live-area">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Kills / Hour</div>
+      <div class="value" id="live-kph">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Time in Area</div>
+      <div class="value" id="live-time">0:00</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Area Level</div>
+      <div class="value" id="live-arealvl">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Character</div>
+      <div class="value" id="live-char" style="font-size:18px;">-</div>
+      <div class="sub" id="live-class">-</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Level</div>
+      <div class="value" id="live-level">-</div>
+    </div>
+  </div>
+
+  <div class="section" id="session-summary-live">
+    <h2>Session Summary</h2>
+    <div class="live-grid" style="margin-bottom:0;">
+      <div class="stat-card">
+        <div class="label">Session Kills</div>
+        <div class="value" id="sess-kills">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Areas Visited</div>
+        <div class="value" id="sess-areas">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Deaths</div>
+        <div class="value" id="sess-deaths" style="color:var(--red)">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Session Time</div>
+        <div class="value" id="sess-time">0:00</div>
+      </div>
+    </div>
+    <div class="live-grid" style="margin-top:12px; margin-bottom:0;">
+      <div class="stat-card">
+        <div class="label rarity-normal">Normal</div>
+        <div class="value" id="rarity-normal">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label rarity-officer">Officers (Blue)</div>
+        <div class="value" id="rarity-officer" style="color:#4488ff">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label rarity-general">Generals (Yellow)</div>
+        <div class="value" id="rarity-general" style="color:#ffdd44">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label rarity-unique">Uniques (Orange)</div>
+        <div class="value" id="rarity-unique" style="color:#ff8833">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Monster Types Killed (This Area)</h2>
+    <div class="scroll-table" style="max-height:250px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Monster Type</th>
+            <th class="num">Kills</th>
+          </tr>
+        </thead>
+        <tbody id="kill-types"></tbody>
+      </table>
+    </div>
+    <div id="no-area-kills" style="color:var(--text2); padding:8px; text-align:center; display:none;">
+      No kills in this area yet.
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Monster Types Killed (Session Total)</h2>
+    <div class="scroll-table" style="max-height:400px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Monster Type</th>
+            <th class="num">Kills</th>
+          </tr>
+        </thead>
+        <tbody id="session-kill-types"></tbody>
+      </table>
+    </div>
+    <div id="no-exile-api" style="color:var(--text2); padding:8px; text-align:center; display:none;">
+      Waiting for ExileApi connection...
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Generals & Uniques Killed (Full Stats)</h2>
+    <div id="notable-kills" class="scroll-table" style="max-height:500px;"></div>
+    <div id="no-notables" style="color:var(--text2); padding:8px; text-align:center;">
+      No generals or uniques killed yet this session.
+    </div>
+  </div>
+</div>
+
+<!-- SESSION TAB -->
+<div class="content panel-hidden" id="panel-session">
+  <div class="section">
+    <h2>Area History (This Session)</h2>
+    <div class="scroll-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th>Level</th>
+            <th class="num">Kills</th>
+            <th class="num">Kills/h</th>
+            <th class="num">Time</th>
+            <th>Entered</th>
+          </tr>
+        </thead>
+        <tbody id="session-areas"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ALL-TIME TAB -->
+<div class="content panel-hidden" id="panel-alltime">
+  <div class="live-grid" id="alltime-totals">
+    <div class="stat-card big-stat">
+      <div class="label">Total Kills (All Time)</div>
+      <div class="value" id="at-kills">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Total Deaths</div>
+      <div class="value" id="at-deaths" style="color:var(--red)">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Total Areas</div>
+      <div class="value" id="at-areas">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Sessions</div>
+      <div class="value" id="at-sessions">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Characters</div>
+      <div class="value" id="at-chars">0</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Characters</h2>
+    <div id="char-list"></div>
+  </div>
+
+  <div class="section">
+    <h2>Top Areas by Kills</h2>
+    <div class="scroll-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Area</th>
+            <th class="num">Total Kills</th>
+            <th class="num">Visits</th>
+            <th class="num">Avg Kills/h</th>
+          </tr>
+        </thead>
+        <tbody id="top-areas"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Recent Sessions</h2>
+    <div class="scroll-table">
+      <table>
+        <thead>
+          <tr>
+            <th>Character</th>
+            <th class="num">Kills</th>
+            <th class="num">Deaths</th>
+            <th class="num">Areas</th>
+            <th>Started</th>
+            <th>Duration</th>
+          </tr>
+        </thead>
+        <tbody id="recent-sessions"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- FIGHTS TAB -->
+<div class="content panel-hidden" id="panel-fights">
+  <div class="section">
+    <h2 id="fights-header">Fight Library</h2>
+    <div id="recording-badge" style="display:none; background:#d44; color:#fff; padding:6px 14px; border-radius:4px; margin-bottom:12px; display:inline-block;">
+      REC - Recording fight...
+    </div>
+    <div id="fights-list"></div>
+    <div id="no-fights" style="color:var(--text2); padding:12px; text-align:center;">
+      No fights recorded yet. Start fighting generals (yellow) or uniques and they'll be recorded automatically.
+    </div>
+  </div>
+</div>
+
+<!-- CHARTS TAB -->
+<div class="content panel-hidden" id="panel-charts">
+  <div class="chart-container">
+    <h2 style="color:var(--accent); margin-bottom:12px;">Kill Rate Over Time</h2>
+    <canvas id="kph-chart" height="200"></canvas>
+  </div>
+  <div class="chart-container">
+    <h2 style="color:var(--accent); margin-bottom:12px;">Kills Per Area (Current Session)</h2>
+    <canvas id="area-chart" height="200"></canvas>
+  </div>
+</div>
+
+<script>
+// Tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    document.querySelectorAll('.content').forEach(p => p.classList.add('panel-hidden'));
+    document.getElementById('panel-' + tab.dataset.tab).classList.remove('panel-hidden');
+    if (tab.dataset.tab === 'alltime') fetchAllTime();
+    if (tab.dataset.tab === 'fights') fetchFights();
+    if (tab.dataset.tab === 'charts') fetchCharts();
+  });
+});
+
+function fmt(s) {
+  if (!s && s !== 0) return '-';
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+  return `${m}:${String(sec).padStart(2,'0')}`;
+}
+
+function fmtNum(n) {
+  if (n == null) return '-';
+  return Number(n).toLocaleString();
+}
+
+function fmtTime(iso) {
+  if (!iso) return '-';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleTimeString();
+  } catch { return iso; }
+}
+
+function fmtDuration(start, end) {
+  if (!start) return '-';
+  const s = new Date(start);
+  const e = end ? new Date(end) : new Date();
+  return fmt(Math.floor((e - s) / 1000));
+}
+
+// Live updates
+async function fetchLive() {
+  try {
+    const [live, session] = await Promise.all([
+      fetch('/api/live').then(r => r.json()),
+      fetch('/api/session').then(r => r.json()),
+    ]);
+
+    // Client.txt status
+    const dot = document.getElementById('poe-dot');
+    const status = document.getElementById('poe-status');
+    if (live.log_path) {
+      dot.className = 'status-dot on';
+      status.textContent = 'Log: OK';
+      document.getElementById('log-path').textContent = live.log_path;
+    } else {
+      dot.className = 'status-dot off';
+      status.textContent = 'Log: searching...';
+    }
+
+    // ExileApi status
+    const exDot = document.getElementById('exile-dot');
+    const exStatus = document.getElementById('exile-status');
+    if (live.exileapi_connected) {
+      exDot.className = 'status-dot on';
+      exStatus.textContent = 'ExileApi: Connected';
+    } else {
+      exDot.className = 'status-dot off';
+      exStatus.textContent = 'ExileApi: Offline';
+    }
+
+    // Live stats
+    document.getElementById('live-kills').textContent = fmtNum(live.area_kills);
+    document.getElementById('live-area').textContent = live.area || 'No area';
+    document.getElementById('live-kph').textContent = fmtNum(live.kills_per_hour);
+    document.getElementById('live-time').textContent = fmt(live.time_in_area);
+    document.getElementById('live-arealvl').textContent = live.area_level || '-';
+    document.getElementById('live-char').textContent = live.character || '-';
+    document.getElementById('live-class').textContent = [live.char_class, live.level ? 'Lv.' + live.level : ''].filter(Boolean).join(' ');
+    document.getElementById('live-level').textContent = live.level || '-';
+
+    // Session summary
+    document.getElementById('sess-kills').textContent = fmtNum(session.total_kills);
+    document.getElementById('sess-areas').textContent = fmtNum(session.total_areas);
+    document.getElementById('sess-deaths').textContent = fmtNum(session.total_deaths);
+    document.getElementById('sess-time').textContent = fmt(live.session_time);
+
+    // Session area table
+    const tbody = document.getElementById('session-areas');
+    tbody.innerHTML = '';
+    if (session.areas) {
+      session.areas.forEach(a => {
+        const tr = document.createElement('tr');
+        const duration = fmtDuration(a.entered_at, a.left_at);
+        const kphClass = a.kills_per_hour > 1000 ? 'kph-high' : a.kills_per_hour < 200 ? 'kph-low' : '';
+        tr.innerHTML = `
+          <td>${a.area_name || '-'}</td>
+          <td>${a.area_level || '-'}</td>
+          <td class="num">${fmtNum(a.kills)}</td>
+          <td class="num ${kphClass}">${fmtNum(a.kills_per_hour)}</td>
+          <td class="num">${duration}</td>
+          <td>${fmtTime(a.entered_at)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Rarity breakdown
+    const sr = live.session_by_rarity || {};
+    document.getElementById('rarity-normal').textContent = fmtNum(sr.normal || 0);
+    document.getElementById('rarity-officer').textContent = fmtNum(sr.officer || 0);
+    document.getElementById('rarity-general').textContent = fmtNum(sr.general || 0);
+    document.getElementById('rarity-unique').textContent = fmtNum(sr.unique || 0);
+
+    // Helper: color monster name by rarity tag
+    function colorName(name) {
+      if (name.startsWith('[general]')) return `<span class="rarity-general">${name}</span>`;
+      if (name.startsWith('[officer]')) return `<span class="rarity-officer">${name}</span>`;
+      if (name.startsWith('[unique]'))  return `<span class="rarity-unique">${name}</span>`;
+      return name;
+    }
+
+    // Area monster types table
+    const killTypes = live.kill_types || {};
+    const ktBody = document.getElementById('kill-types');
+    const noAreaKills = document.getElementById('no-area-kills');
+    const areaEntries = Object.entries(killTypes).sort((a,b) => b[1] - a[1]);
+    if (areaEntries.length > 0) {
+      noAreaKills.style.display = 'none';
+      ktBody.innerHTML = '';
+      areaEntries.forEach(([name, count]) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${colorName(name)}</td><td class="num">${fmtNum(count)}</td>`;
+        ktBody.appendChild(tr);
+      });
+    } else {
+      ktBody.innerHTML = '';
+      noAreaKills.style.display = '';
+    }
+
+    // Session monster types table
+    const sessionTypes = live.session_kill_types || {};
+    const stBody = document.getElementById('session-kill-types');
+    const noExile = document.getElementById('no-exile-api');
+    const sessionEntries = Object.entries(sessionTypes).sort((a,b) => b[1] - a[1]);
+    if (sessionEntries.length > 0) {
+      noExile.style.display = 'none';
+      stBody.innerHTML = '';
+      sessionEntries.forEach(([name, count]) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${colorName(name)}</td><td class="num">${fmtNum(count)}</td>`;
+        stBody.appendChild(tr);
+      });
+    } else if (!live.exileapi_connected) {
+      stBody.innerHTML = '';
+      noExile.style.display = '';
+    }
+
+    // Notable kills (generals + uniques with full stats)
+    const notables = live.notable_kills_session || [];
+    const nkDiv = document.getElementById('notable-kills');
+    const noNotables = document.getElementById('no-notables');
+    if (notables.length > 0) {
+      noNotables.style.display = 'none';
+      nkDiv.innerHTML = '';
+      // Show most recent first
+      [...notables].reverse().forEach(k => {
+        const card = document.createElement('div');
+        card.className = `notable-card ${k.rarity || ''}`;
+        const rarityBadge = k.rarity === 'unique'
+          ? '<span class="rarity-unique">[UNIQUE]</span>'
+          : '<span class="rarity-general">[GENERAL]</span>';
+
+        let statsHtml = '';
+        if (k.max_hp) statsHtml += `<div class="nk-stat">HP: <span>${fmtNum(k.max_hp)}</span></div>`;
+        if (k.max_es) statsHtml += `<div class="nk-stat">ES: <span>${fmtNum(k.max_es)}</span></div>`;
+        if (k.level) statsHtml += `<div class="nk-stat">Level: <span>${k.level}</span></div>`;
+        if (k.distance != null) statsHtml += `<div class="nk-stat">Dist: <span>${Math.round(k.distance)}</span></div>`;
+
+        let modsHtml = '';
+        if (k.mods && k.mods.length > 0) {
+          modsHtml = `<div class="nk-mods">Mods: ${k.mods.join(', ')}</div>`;
+        }
+
+        let varietyHtml = '';
+        if (k.variety) {
+          const short = k.variety.split('/').slice(-2).join('/');
+          varietyHtml = `<div class="nk-variety">${short}</div>`;
+        }
+
+        card.innerHTML = `
+          <div class="nk-header">
+            <div class="nk-name">${rarityBadge} ${k.name || 'Unknown'}</div>
+            <div class="nk-time">${k.time || ''}</div>
+          </div>
+          ${varietyHtml}
+          <div class="nk-stats">${statsHtml}</div>
+          ${modsHtml}
+        `;
+        nkDiv.appendChild(card);
+      });
+    } else {
+      nkDiv.innerHTML = '';
+      noNotables.style.display = '';
+    }
+
+    // Recording indicator in header
+    const exStatus = document.getElementById('exile-status');
+    if (live.recording) {
+      exStatus.innerHTML = `<span class="rec-dot"></span>REC: ${live.recording_fight || 'Fighting...'}`;
+    } else if (live.exileapi_connected) {
+      exStatus.textContent = 'ExileApi: Connected';
+    }
+  } catch (e) {
+    console.error('Fetch error:', e);
+  }
+}
+
+async function fetchFights() {
+  try {
+    const fights = await fetch('/api/fights').then(r => r.json());
+    const list = document.getElementById('fights-list');
+    const noFights = document.getElementById('no-fights');
+    const header = document.getElementById('fights-header');
+
+    if (fights.length > 0) {
+      noFights.style.display = 'none';
+      header.textContent = `Fight Library (${fights.length} recordings)`;
+      list.innerHTML = '';
+      fights.forEach(f => {
+        const card = document.createElement('div');
+        card.className = 'fight-card';
+        const dateStr = f.date ? new Date(f.date).toLocaleString() : '';
+        card.innerHTML = `
+          <div>
+            <div class="fc-name">${f.fight_name || f.filename}</div>
+            <div class="fc-meta">${dateStr}</div>
+          </div>
+          <div class="fc-size">${f.size_mb} MB</div>
+          <div class="fight-video-wrap">
+            <video controls preload="none" width="100%" poster="">
+              <source src="/api/fights/${f.filename}" type="video/mp4">
+            </video>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    } else {
+      list.innerHTML = '';
+      noFights.style.display = '';
+      header.textContent = 'Fight Library';
+    }
+  } catch (e) {
+    console.error('Fights fetch error:', e);
+  }
+}
+
+async function fetchAllTime() {
+  try {
+    const [alltime, chars] = await Promise.all([
+      fetch('/api/alltime').then(r => r.json()),
+      fetch('/api/characters').then(r => r.json()),
+    ]);
+
+    document.getElementById('at-kills').textContent = fmtNum(alltime.total_kills);
+    document.getElementById('at-deaths').textContent = fmtNum(alltime.total_deaths);
+    document.getElementById('at-areas').textContent = fmtNum(alltime.total_areas);
+    document.getElementById('at-sessions').textContent = fmtNum(alltime.total_sessions);
+    document.getElementById('at-chars').textContent = fmtNum(alltime.total_characters);
+
+    // Characters
+    const charList = document.getElementById('char-list');
+    charList.innerHTML = '';
+    chars.forEach(c => {
+      const div = document.createElement('div');
+      div.className = 'char-card';
+      div.innerHTML = `
+        <div>
+          <div class="name">${c.name || 'Unknown'}</div>
+          <div class="meta">${c.class || '?'} - Level ${c.current_level || '?'}</div>
+        </div>
+        <div class="stats">
+          <div class="s"><div class="v">${fmtNum(c.total_kills)}</div><div class="l">Kills</div></div>
+          <div class="s"><div class="v">${fmtNum(c.total_deaths)}</div><div class="l">Deaths</div></div>
+          <div class="s"><div class="v">${fmtNum(c.total_sessions)}</div><div class="l">Sessions</div></div>
+        </div>
+      `;
+      charList.appendChild(div);
+    });
+
+    // Top areas
+    const topAreas = document.getElementById('top-areas');
+    topAreas.innerHTML = '';
+    (alltime.top_areas || []).forEach(a => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${a.area_name}</td>
+        <td class="num">${fmtNum(a.total_kills)}</td>
+        <td class="num">${fmtNum(a.visits)}</td>
+        <td class="num">${fmtNum(a.avg_kph)}</td>
+      `;
+      topAreas.appendChild(tr);
+    });
+
+    // Recent sessions
+    const recent = document.getElementById('recent-sessions');
+    recent.innerHTML = '';
+    (alltime.recent_sessions || []).forEach(s => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${s.char_name || 'Unknown'}</td>
+        <td class="num">${fmtNum(s.total_kills)}</td>
+        <td class="num">${fmtNum(s.total_deaths)}</td>
+        <td class="num">${fmtNum(s.total_areas)}</td>
+        <td>${fmtTime(s.start_time)}</td>
+        <td>${fmtDuration(s.start_time, s.end_time)}</td>
+      `;
+      recent.appendChild(tr);
+    });
+  } catch (e) {
+    console.error('AllTime fetch error:', e);
+  }
+}
+
+// Charts
+async function fetchCharts() {
+  try {
+    const [history, session] = await Promise.all([
+      fetch('/api/history').then(r => r.json()),
+      fetch('/api/session').then(r => r.json()),
+    ]);
+    drawKphChart(history);
+    drawAreaChart(session.areas || []);
+  } catch (e) {
+    console.error('Chart error:', e);
+  }
+}
+
+function drawKphChart(data) {
+  const canvas = document.getElementById('kph-chart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width = canvas.parentElement.clientWidth - 32;
+  const H = canvas.height = 200;
+  ctx.clearRect(0, 0, W, H);
+
+  if (!data.length) {
+    ctx.fillStyle = '#888';
+    ctx.font = '14px Segoe UI';
+    ctx.fillText('No data yet - /kills snapshots will appear here', W/2 - 150, H/2);
+    return;
+  }
+
+  const kills = data.map(d => d.total_kills_reported);
+  const maxK = Math.max(...kills, 1);
+  const padL = 50, padB = 30, padT = 10, padR = 10;
+  const gW = W - padL - padR;
+  const gH = H - padT - padB;
+
+  // Axes
+  ctx.strokeStyle = '#2a2a3a';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padL, padT); ctx.lineTo(padL, H - padB); ctx.lineTo(W - padR, H - padB);
+  ctx.stroke();
+
+  // Y labels
+  ctx.fillStyle = '#888';
+  ctx.font = '11px Consolas';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + gH - (i / 4) * gH;
+    const val = Math.round(maxK * i / 4);
+    ctx.fillText(val.toLocaleString(), padL - 6, y + 4);
+    ctx.strokeStyle = '#1a1a26';
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+  }
+
+  // Line
+  ctx.strokeStyle = '#c4a34a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  data.forEach((d, i) => {
+    const x = padL + (i / (data.length - 1 || 1)) * gW;
+    const y = padT + gH - (d.total_kills_reported / maxK) * gH;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // Fill
+  ctx.lineTo(padL + gW, H - padB);
+  ctx.lineTo(padL, H - padB);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(196,163,74,0.1)';
+  ctx.fill();
+}
+
+function drawAreaChart(areas) {
+  const canvas = document.getElementById('area-chart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width = canvas.parentElement.clientWidth - 32;
+  const H = canvas.height = 200;
+  ctx.clearRect(0, 0, W, H);
+
+  const filtered = areas.filter(a => a.kills > 0).reverse().slice(-20);
+  if (!filtered.length) {
+    ctx.fillStyle = '#888';
+    ctx.font = '14px Segoe UI';
+    ctx.fillText('No area kills yet', W/2 - 60, H/2);
+    return;
+  }
+
+  const maxK = Math.max(...filtered.map(a => a.kills), 1);
+  const padL = 50, padB = 60, padT = 10, padR = 10;
+  const gW = W - padL - padR;
+  const gH = H - padT - padB;
+  const barW = Math.min(40, gW / filtered.length - 4);
+
+  filtered.forEach((a, i) => {
+    const x = padL + (i + 0.5) * (gW / filtered.length) - barW / 2;
+    const h = (a.kills / maxK) * gH;
+    const y = padT + gH - h;
+
+    ctx.fillStyle = '#c4a34a';
+    ctx.fillRect(x, y, barW, h);
+
+    // Value on top
+    ctx.fillStyle = '#e8c960';
+    ctx.font = '10px Consolas';
+    ctx.textAlign = 'center';
+    ctx.fillText(a.kills, x + barW / 2, y - 4);
+
+    // Label
+    ctx.save();
+    ctx.translate(x + barW / 2, H - padB + 6);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#888';
+    ctx.font = '10px Segoe UI';
+    ctx.textAlign = 'left';
+    const label = (a.area_name || '?').substring(0, 15);
+    ctx.fillText(label, 0, 0);
+    ctx.restore();
+  });
+}
+
+// Auto refresh
+setInterval(fetchLive, 2000);
+fetchLive();
+</script>
+</body>
+</html>

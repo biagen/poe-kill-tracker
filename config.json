@@ -1,0 +1,8 @@
+{
+    "fights_dir": "fights",
+    "exileapi_path": "ExileApi",
+    "server_port": 5555,
+    "recording_fps": 24,
+    "recording_quality": 23,
+    "recording_preset": "p4"
+}

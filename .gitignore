@@ -1,0 +1,33 @@
+# Data files (user-specific)
+kill_data.db
+exileapi_data.json
+fights/
+logs/
+
+# ExileApi binaries (users download separately)
+ExileApi/Loader.exe
+ExileApi/*.dll
+ExileApi/Sounds/
+ExileApi/textures/
+ExileApi/fonts/
+ExileApi/Data/
+ExileApi/config/
+ExileApi/Logs/
+ExileApi/Plugins/Compiled/
+ExileApi/Plugins/_disabled/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
